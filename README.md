@@ -15,38 +15,89 @@ status](https://www.r-pkg.org/badges/version/slap)](https://CRAN.R-project.org/p
 slap is a small experiment: a nicer way to write `withCallingHandlers()`
 when all you want is to catch an error and rethrow a better one.
 
+``` r
+withCallingHandlers(
+  solve(x),
+  error = function(err) {
+    cli::cli_abort("Can't invert {.arg x}.", parent = err)
+  }
+)
+```
+
+becomes
+
+``` r
+solve(x) %!% "Can't invert {.arg x}."
+```
+
 ## Installation
 
 ``` r
+pak::pak("slap")
+
+# development version
 pak::pak("tadascience/slap")
 ```
 
-## Example
+## Usage
+
+`%!%` evaluates its left hand side. If that works, you get the result.
+If it fails, the right hand side is the message of a new error, and the
+original error is kept as its parent.
 
 ``` r
-library(dplyr)
 library(slap)
 
-# suppose you have a function that throws an error
-boom <- function() stop("An error occured in boom()")
-# and you want to use it in e.g. dplyr::summarise()
-# summarise(mtcars, mpg = boom())
+invert <- function(x, error_call = rlang::current_env()) {
+  solve(x) %!% "Can't invert {.arg x}."
+}
 
-# if you want to catch it and rethrow an error that is more
-# meaningful to you, one way is to use withCallingHandlers()
-withCallingHandlers(
-  summarise(mtcars, mpg = boom()), 
-  error = function(err) {
-    cli::cli_abort("ouch", parent = err)
-  }
+invert(diag(2))
+#>      [,1] [,2]
+#> [1,]    1    0
+#> [2,]    0    1
+invert(matrix(0, 2, 2))
+#> Error in `invert()`:
+#> ! Can't invert `x`.
+#> Caused by error in `solve.default()`:
+#> ! Lapack routine dgesv: system is exactly singular: U[1,1] = 0
+```
+
+When there is an `error_call` in the calling function, as above, the new
+error is reported as coming from there.
+
+`%!!%` slaps harder: the original error is dropped.
+
+``` r
+solve(matrix(0, 2, 2)) %!!% "This matrix can't be inverted."
+#> Error:
+#> ! This matrix can't be inverted.
+```
+
+### Messages
+
+Messages are formatted by `cli::cli_abort()`, so they can have bullets,
+inline markup, and use local variables. The original error is available
+as `err`.
+
+``` r
+x <- matrix(0, 2, 2)
+solve(x) %!!% c(
+  "Can't invert a {nrow(x)}x{ncol(x)} matrix.",
+  i = "{.fn solve} said: {conditionMessage(err)}"
 )
+#> Error:
+#> ! Can't invert a 2x2 matrix.
+#> ℹ `solve()` said: Lapack routine dgesv: system is exactly singular: U[1,1] = 0
+```
 
-# but that's kind of boring, so instead you can use the 
-# slap operator %!% to slap away the eror
-summarise(mtcars, mpg = boom()) %!% "ouch"
+The right hand side can also be a function of the original error, that
+returns the message.
 
-# or the double slap operator %!!% if you don't want to keep the parent error
-summarise(mtcars, mpg = boom()) %!!% "ouch" 
+``` r
+solve(x) %!!% function(err) toupper(conditionMessage(err))
+#> Error:
+#> ! LAPACK ROUTINE DGESV: SYSTEM IS EXACTLY SINGULAR: U[1,1] = 0
 ```
 
 ## Good to know
@@ -61,6 +112,6 @@ a() / b() %!% "ouch"         # only handles errors from b()
 x |> a() |> b() %!% "ouch"   # handles errors from the whole pipeline
 ```
 
-slap rethrows every error. To handle specific classes of conditions, or
-to recover from an error, use
+slap rethrows every error, and that is all it does. To handle specific
+classes of conditions, or to recover from an error, use
 [`rlang::try_fetch()`](https://rlang.r-lib.org/reference/try_fetch.html).
