@@ -1,6 +1,6 @@
 #' Slap Operator
 #'
-#' @param expr An expression or quosure to evaluate carefully
+#' @param expr An expression to evaluate carefully
 #' @param message A message meant to be formatted by [cli::cli_bullets()] or a
 #'   function.
 #'
@@ -17,6 +17,16 @@
 #'
 #' When the current environment has an `error_call` object, it is
 #' used as the `call` argument of [cli::cli_abort()].
+#'
+#' @section Operator precedence:
+#' Like all `%op%` operators, `%!%` and `%!!%` bind tighter than arithmetic,
+#' comparison and logical operators: `a() / b() %!% "ouch"` only handles errors
+#' from `b()`. Use parentheses to cover the whole expression:
+#' `(a() / b()) %!% "ouch"`. Pipelines don't need them:
+#' `x |> a() |> b() %!% "ouch"` handles errors from the whole pipeline.
+#'
+#' @seealso [rlang::try_fetch()] to handle specific classes of conditions, or
+#'   to recover from an error instead of rethrowing it.
 #'
 #' @examples
 #' # g() throws an error
@@ -47,34 +57,33 @@
 #' @name slap
 #' @export
 `%!%` <- function(expr, message) {
-  slap({{ expr}}, {{ message }}, env = caller_env(), keep_parent = TRUE)
+  slap(expr, message, env = caller_env(), keep_parent = TRUE)
 }
 
 #' @name slap
 #' @export
 `%!!%` <- function(expr, message) {
-  slap({{ expr}}, {{ message }}, env = caller_env(), keep_parent = FALSE)
+  slap(expr, message, env = caller_env(), keep_parent = FALSE)
 }
 
 slap <- function(expr, message, env = caller_env(), keep_parent = TRUE) {
-  quo <- quo(
-    withCallingHandlers(
-      {{ expr }},
-      error = function(err) {
-        message <- {{ message }}
-        if (is.function(message)) {
-          message <- message(err)
-        }
+  force(env)
 
-        error_call <- env$.__error_call__.
-        if (is.null(error_call)) {
-          error_call <- env$error_call
-        }
-
-        cli::cli_abort(message, parent = if (keep_parent) err, call = error_call)
+  # `expr` and `message` stay lazy: they are evaluated where the user wrote
+  # them, so nothing in here can mask the user's variables
+  withCallingHandlers(
+    expr,
+    error = function(err) {
+      if (is.function(message)) {
+        message <- message(err)
       }
-    )
-  )
 
-  eval_tidy(quo, env = env, data = list(env = env, keep_parent = keep_parent))
+      cli::cli_abort(
+        message,
+        parent = if (keep_parent) err,
+        call = env$.__error_call__. %||% env$error_call,
+        .envir = env(env, err = err)
+      )
+    }
+  )
 }

@@ -11,7 +11,7 @@ expr \%!\% message
 expr \%!!\% message
 }
 \arguments{
-\item{expr}{An expression or quosure to evaluate carefully}
+\item{expr}{An expression to evaluate carefully}
 
 \item{message}{A message meant to be formatted by \code{\link[cli:cli_bullets]{cli::cli_bullets()}} or a
 function.}
@@ -34,6 +34,15 @@ used as the \code{call} argument of \code{\link[cli:cli_abort]{cli::cli_abort()}
 \description{
 Slap Operator
 }
+\section{Operator precedence}{
+
+Like all \verb{\%op\%} operators, \verb{\%!\%} and \verb{\%!!\%} bind tighter than arithmetic,
+comparison and logical operators: \code{a() / b() \%!\% "ouch"} only handles errors
+from \code{b()}. Use parentheses to cover the whole expression:
+\code{(a() / b()) \%!\% "ouch"}. Pipelines don't need them:
+\code{x |> a() |> b() \%!\% "ouch"} handles errors from the whole pipeline.
+}
+
 \examples{
 # g() throws an error
 g <- function() {
@@ -60,4 +69,8 @@ tryCatch(f(), error = function(err) {
   print(err, backtrace = FALSE)
 })
 
+}
+\seealso{
+\code{\link[rlang:try_fetch]{rlang::try_fetch()}} to handle specific classes of conditions, or
+to recover from an error instead of rethrowing it.
 }
