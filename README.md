@@ -12,7 +12,8 @@ status](https://www.r-pkg.org/badges/version/slap)](https://CRAN.R-project.org/p
 [![R-CMD-check](https://github.com/tadascience/slap/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tadascience/slap/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-The goal of slap is simplify error handling.
+slap is a small experiment: a nicer way to write `withCallingHandlers()`
+when all you want is to catch an error and rethrow a better one.
 
 ## Installation
 
