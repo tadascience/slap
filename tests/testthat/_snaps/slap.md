@@ -5,7 +5,7 @@
     Condition
       Error:
       ! bam
-      Caused by error in `stop()`:
+      Caused by error in `withCallingHandlers()`:
       ! ouch
 
 ---

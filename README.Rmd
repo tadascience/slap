@@ -56,3 +56,19 @@ summarise(mtcars, mpg = boom()) %!% "ouch"
 # or the double slap operator %!!% if you don't want to keep the parent error
 summarise(mtcars, mpg = boom()) %!!% "ouch" 
 ```
+
+## Good to know
+
+Like all `%op%` operators, `%!%` binds tighter than arithmetic, comparison and 
+logical operators. Use parentheses to cover the whole expression. Pipelines 
+don't need them.
+
+```{r, eval = FALSE}
+a() / b() %!% "ouch"         # only handles errors from b()
+(a() / b()) %!% "ouch"       # handles errors from a(), b() and the division
+x |> a() |> b() %!% "ouch"   # handles errors from the whole pipeline
+```
+
+slap rethrows every error. To handle specific classes of conditions, or to 
+recover from an error, use 
+[`rlang::try_fetch()`](https://rlang.r-lib.org/reference/try_fetch.html).
